@@ -166,7 +166,35 @@ async def snooze(conversation_id: str, minutes: int) -> dict[str, Any]:
 
 
 def main() -> None:
-    mcp.run(transport=os.getenv("MCP_TRANSPORT", "streamable-http"))
+    import hmac
+    import uvicorn
+    from starlette.responses import PlainTextResponse
+
+    transport = os.getenv("MCP_TRANSPORT", "streamable-http")
+    if transport == "stdio":
+        mcp.run(transport="stdio")
+        return
+    if transport != "streamable-http":
+        raise RuntimeError("Only streamable-http and stdio are supported")
+    expected = os.environ["MCP_TOKEN"].strip().encode("ascii")
+    if len(expected) < 32 or not expected.isalnum():
+        raise RuntimeError("Set MCP_TOKEN to at least 32 random alphanumeric characters")
+    app = mcp.streamable_http_app()
+
+    async def protected(scope, receive, send):
+        if scope["type"] == "http":
+            values = [v for k, v in scope["headers"] if k.lower() == b"authorization"]
+            header = values[0] if len(values) == 1 else b""
+            scheme, _, token = header.partition(b" ")
+            if scheme.lower() != b"bearer" or not hmac.compare_digest(token, expected):
+                response = PlainTextResponse(
+                    "Unauthorized", status_code=401,
+                    headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
+                )
+                return await response(scope, receive, send)
+        await app(scope, receive, send)
+
+    uvicorn.run(protected, host=HOST, port=PORT, access_log=False)
 
 
 if __name__ == "__main__":
