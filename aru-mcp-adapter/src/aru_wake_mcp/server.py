@@ -136,16 +136,14 @@ async def set_repeat(
 
 
 @mcp.tool()
-async def set_alarm(
-    conversation_id: str, at: str, note: str, title: str | None = None
-) -> dict[str, Any]:
-    """Save a one-time alarm using a future ISO timestamp."""
-    return await _collar(conversation_id, "set_alarm", at=at, note=note, title=title)
+async def set_alarm(conversation_id: str, at: str, note: str) -> dict[str, Any]:
+    """Save a one-time alarm using a future ISO timestamp and short note."""
+    return await _collar(conversation_id, "set_alarm", at=at, note=note)
 
 
 @mcp.tool()
 async def clear_alarm(conversation_id: str, alarm_id: str) -> dict[str, Any]:
-    """Clear a stored alarm."""
+    """Clear a stored alarm. Pass all to clear every pending alarm."""
     return await _collar(conversation_id, "clear_alarm", alarm_id=alarm_id)
 
 
